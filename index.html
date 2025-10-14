@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lune Locale 🌙 PWA</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#FFD700">
+<style>
+body {font-family: Aptos, Arial, sans-serif; margin: 0; padding: 0;
+  background: linear-gradient(to bottom, #0f0f2f, #202040); color: white;
+  display: flex; flex-direction: column; align-items: center;
+  min-height: 100vh; padding: 1em;}
+h1 {color: #FFD700; font-size: 1.8em; margin-bottom: 0.3em;}
+button {background: #2E8B57; color: white; border: none; padding: 0.8em 1.5em;
+  border-radius: 10px; font-size: 1em; margin: 0.5em;}
+button:hover {background: #3CB371; cursor: pointer;}
+input {width: 6em; padding: 0.3em; border-radius: 6px; border: none; text-align: center;}
+.card {background-color: rgba(255,255,255,0.1); border-radius: 12px; padding: 1em; margin-top: 1em;
+  width: 90%; max-width: 500px; box-shadow: 0 0 10px rgba(255,255,255,0.1);}
+.label {color: #FFD700;}
+.icon {font-size: 2em;}
+footer {margin-top: auto; font-size: 0.8em; opacity: 0.6; padding: 1em;}
+</style>
+</head>
+<body>
+
+<h1>🌙 Lune Locale PWA</h1>
+
+<div class="card">
+ <button id="btnPos">📍 Position GPS</button><br>
+ <p>ou saisir manuellement :</p>
+ Lat :<input type="number" step="0.01" id="latIn" placeholder="34.53">°
+ Lon :<input type="number" step="0.01" id="lonIn" placeholder="10.50">°
+ <button id="btnManual">Valider</button>
+ <p id="status" style="font-size:0.9em;color:#9cf;">Mode initialisé</p>
+</div>
+
+<div class="card">
+ <p><span class="label">Latitude :</span> <span id="lat">--</span></p>
+ <p><span class="label">Longitude :</span> <span id="lon">--</span></p>
+ <p><span class="label">Date locale :</span> <span id="dateNow">--</span></p>
+ <p><span class="label">Phase actuelle :</span> <span id="phaseIcon" class="icon"></span>
+  <span id="illum">--</span>% éclairée</p>
+</div>
+
+<div class="card">
+ <p><span class="label">Mois hégirien :</span> 
+   <span id="moisPrec"></span> ⟵ <b id="moisHijri"></b> ⟶ <span id="moisSuiv"></span></p>
+ <p><span class="label">🌑 Nouvelle lune :</span><br><span id="newMoon">--</span></p>
+ <p><span class="label">🌙 Croissant (hilāl) estimé :</span><br><span id="hilal">--</span></p>
+</div>
+
+<footer>Version PWA – Mohamed & ChatGPT</footer>
+
+<script>
+function formatDate(d){return d.toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'})}
+document.getElementById("dateNow").textContent=formatDate(new Date())
+
+const statusMsg=document.getElementById("status")
+document.getElementById("btnPos").addEventListener("click",()=>{
+ if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(pos=>{
+   afficherPosition(pos.coords.latitude.toFixed(4),pos.coords.longitude.toFixed(4))
+   statusMsg.textContent="Position GPS détectée ✅"
+  },err=>{
+   statusMsg.textContent="⚠️ GPS refusé : "+err.message+" — Utilisez la saisie manuelle."
+  })
+ } else {statusMsg.textContent="Géolocalisation non supportée."}
+})
+document.getElementById("btnManual").addEventListener("click",()=>{
+ const lat=parseFloat(latIn.value),lon=parseFloat(lonIn.value)
+ if(isNaN(lat)||isNaN(lon)){alert("Veuillez entrer des valeurs valides.")}
+ else {afficherPosition(lat.toFixed(2),lon.toFixed(2));statusMsg.textContent="Position manuelle active ✅"}
+})
+function afficherPosition(lat,lon){
+ document.getElementById("lat").textContent=lat+"°"
+ document.getElementById("lon").textContent=lon+"°"
+ calculLune()
+}
+
+// Astronomy
+function julianDay(d){return (d-new Date(Date.UTC(2000,0,1,12)))/86400000+2451545}
+function fromJulian(JD){const JD0=JD+.5,Z=Math.floor(JD0),F=JD0-Z;let A=Z;if(Z>=2299161){const α=Math.floor((Z-1867216.25)/36524.25);A=Z+1+α-Math.floor(α/4)}const B=A+1524,C=Math.floor((B-122.1)/365.25),D=Math.floor(365.25*C),E=Math.floor((B-D)/30.6001);const day=B-D-Math.floor(30.6001*E)+F;let m=(E<14)?E-1:E-13;let y=(m>2)?C-4716:C-4715;const frac=day-Math.floor(day);const h=frac*24,min=(h-Math.floor(h))*60;return new Date(Date.UTC(y,m-1,Math.floor(day),Math.floor(h),Math.floor(min)))}
+function nextNewMoon(d){const JD=julianDay(d),k=Math.floor((JD-2451550.09765)/29.530588861)+1;return fromJulian(2451550.09765+29.530588861*k)}
+function moonPhase(d){const syn=29.530588853,JD=julianDay(d),k=Math.floor((JD-2451550.09765)/syn),nm=2451550.09765+syn*k,age=(JD-nm)%syn,illum=Math.round(100*(1-Math.cos(2*Math.PI*age/syn))/2);let icon='🌑';if(illum>3&&illum<=25)icon='🌒';else if(illum>25&&illum<=50)icon='🌓';else if(illum>50&&illum<=75)icon='🌔';else if(illum>75&&illum<=97)icon='🌕';else if(illum>=97)icon='🌕';return {illum,icon};}
+function gregToHijri(gDate){const jd=Math.floor(julianDay(gDate)),l=jd-1948440+10632,n=Math.floor((l-1)/10631),r=l-10631*n+354,j=(Math.floor((10985-r)/5316))*Math.floor((50*r)/17719)+Math.floor(r/5670)*Math.floor((43*r)/15238),m=Math.floor((24*r)/709),d=Math.floor(r-((709*m)/24)),y=30*n+j-30;return {d,m,y};}
+const moisCourt=["Mouh.","Saf.","Rab I","Rab II","Jum I","Jum II","Raj.","Cha.","Ram.","Cha II","Dhu Q","Dhu H"];
+function calculLune(){const now=new Date();const {illum,icon}=moonPhase(now);illumEl.textContent=illum;phaseIcon.textContent=icon;const hij=gregToHijri(now);const m=((hij.m-1+12)%12);moisHijri.textContent=moisCourt[m]||"—";moisPrec.textContent=moisCourt[(m-1+12)%12];moisSuiv.textContent=moisCourt[(m+1)%12];const newMoonDate=nextNewMoon(now);const hilalDate=new Date(newMoonDate.getTime()+36*3600*1000);newMoon.textContent=formatDate(newMoonDate);hilal.textContent=formatDate(hilalDate);}
+calculLune();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js');}
+</script>
+</body>
+</html>
